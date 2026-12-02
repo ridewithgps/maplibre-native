@@ -61,8 +61,9 @@ TEST(ImageManager, Update) {
     EXPECT_EQ(0, imageManager->updatedImageVersions.size());
     imageManager->updateImage(makeMutable<style::Image::Impl>("one", PremultipliedImage({16, 16}), 2.0f));
     EXPECT_EQ(1, imageManager->updatedImageVersions.size());
+    EXPECT_EQ(1, imageManager->updatedImageVersions.at("one"));
     imageManager->removeImage("one");
-    EXPECT_EQ(0, imageManager->updatedImageVersions.size());
+    EXPECT_EQ(2, imageManager->updatedImageVersions.at("one"));
 }
 
 TEST(ImageManager, SDFChangeRequiresRelayout) {

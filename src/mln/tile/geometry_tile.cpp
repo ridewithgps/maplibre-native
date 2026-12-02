@@ -59,7 +59,7 @@ void updateImages(gfx::ImageAtlas& imageAtlas, const ImageManager& imageManager,
             }
 
             const auto updatedImage = imageManager.getSharedImage(imageId);
-            if (updatedImage == nullptr) {
+            if (updatedImage == nullptr || (*updatedImage)->image.size != imagePos.imageSize()) {
                 continue;
             }
 

@@ -66,8 +66,6 @@ bool ImageManager::updateImage(Immutable<style::Image::Impl> image_) {
 
     const auto sizeChanged = oldImage->second->image.size != image_->image.size;
     // A changed SDF flag requires a relayout so buckets pick up the new pattern type.
-    // Same-size updates still bump the version so existing layouts patch their pixels;
-    // the atlas allocates per image revision, so the relayout gets a freshly uploaded bin.
     const auto sdfChanged = oldImage->second->sdf != image_->sdf;
 
     if (sizeChanged) {
@@ -77,10 +75,9 @@ bool ImageManager::updateImage(Immutable<style::Image::Impl> image_) {
             assert(static_cast<int64_t>(requestedImagesCacheSize + diff) >= 0ll);
             requestedImagesCacheSize += diff;
         }
-        updatedImageVersions.erase(image_->id);
-    } else {
-        updatedImageVersions[image_->id]++;
     }
+    // Every change bumps the version, so it beats any atlas bin of this id that a tile still holds.
+    updatedImageVersions[image_->id]++;
 
     oldImage->second = std::move(image_);
 
@@ -102,7 +99,8 @@ void ImageManager::removeImage(const std::string& id) {
 
     images.erase(it);
     mutate(availableImages, [&](auto& ids) { ids.erase(id); });
-    updatedImageVersions.erase(id);
+    // Keep the version: an image re-added under this id may reuse a bin that tiles still hold.
+    updatedImageVersions[id]++;
 }
 
 const style::Image::Impl* ImageManager::getImage(const std::string& id) const {
