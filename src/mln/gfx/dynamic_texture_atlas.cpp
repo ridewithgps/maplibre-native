@@ -34,9 +34,8 @@ void GlyphAtlas::uploadGlyph(const Immutable<Glyph>& glyph, TextureHandle& texHa
 }
 
 int32_t ImageAtlas::generateUniqueId(const std::string& imageId, Size size) const {
-    auto imageHash = util::hash(imageId);
-    int32_t uniqueId = static_cast<int32_t>(sqrt(imageHash) / 2 + size.area());
-    return uniqueId;
+    // Kept non-negative: shelf-pack takes an id of -1 to mean "assign one".
+    return static_cast<int32_t>(util::hash(imageId, size.width, size.height) & 0x7fffffff);
 }
 
 void ImageAtlas::uploadIcon(const Immutable<style::Image::Impl>& icon, TextureHandle& texHandle, int32_t version) {

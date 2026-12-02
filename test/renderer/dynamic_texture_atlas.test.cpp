@@ -278,3 +278,17 @@ TEST_F(DynamicTextureAtlasTest, PatternIsPatchedAndReaddedPatternIsUploadedOnceI
     EXPECT_EQ(uploadsOfFirstImage + 2, uploads());
 }
 
+// Bins are keyed by image id and size; 20x10 and 10x20 have the same area but cannot share a bin.
+TEST_F(DynamicTextureAtlasTest, TransposedImageSizesDoNotShareAllocation) {
+    const auto wide = makeIcon("badge", 0x11, {20, 10});
+    const auto tall = makeIcon("badge", 0x22, {10, 20});
+
+    atlases.push_back(dynTexAtlas.uploadIconsAndPatterns({{wide->id, wide}}, {}, {}));
+    const auto wideRect = atlases.back().textureHandles.at(0).getRectangle();
+    atlases.push_back(dynTexAtlas.uploadIconsAndPatterns({{tall->id, tall}}, {}, {}));
+    const auto tallRect = atlases.back().textureHandles.at(0).getRectangle();
+
+    EXPECT_NE(wideRect, tallRect);
+    EXPECT_GT(wideRect.w, wideRect.h);
+    EXPECT_GT(tallRect.h, tallRect.w);
+}
