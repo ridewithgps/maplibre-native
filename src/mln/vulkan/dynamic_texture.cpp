@@ -35,7 +35,10 @@ void DynamicTexture::uploadImage(const uint8_t* pixelData, gfx::TextureHandle& t
     const auto imageSize = Size(rect.w, rect.h);
 
     auto textureToBlit = std::static_pointer_cast<Texture2D>(context.createTexture2D());
-    texturesToBlit.emplace(texHandle, textureToBlit);
+    if (auto [it, inserted] = texturesToBlit.try_emplace(texHandle, textureToBlit); !inserted) {
+        it->second->destroy(false);
+        it->second = textureToBlit;
+    }
 
     textureToBlit->setSize(imageSize);
     textureToBlit->setFormat(texture.get()->getFormat(), gfx::TextureChannelDataType::UnsignedByte);
@@ -143,7 +146,7 @@ void DynamicTexture::uploadImage(const uint8_t* pixelData, gfx::TextureHandle& t
     vmaMapMemory(allocator, bufferAllocation->allocation, &bufferAllocation->mappedBuffer);
     memcpy(bufferAllocation->mappedBuffer, pixelData, bufferInfo.size);
 
-    textureBuffersToUpload.emplace(texHandle, std::move(bufferAllocation));
+    textureBuffersToUpload.insert_or_assign(texHandle, std::move(bufferAllocation));
 
     texture->create();
 

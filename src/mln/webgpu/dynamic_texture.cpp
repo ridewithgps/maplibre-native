@@ -37,7 +37,7 @@ void DynamicTexture::uploadImage(const uint8_t* pixelData, gfx::TextureHandle& t
     auto byteSize = imageSize.area() * pixelStride(pixelType);
     auto imageData = std::make_unique<uint8_t[]>(byteSize);
     std::copy(pixelData, pixelData + byteSize, imageData.get());
-    imagesToUpload.emplace(texHandle, std::move(imageData));
+    imagesToUpload.insert_or_assign(texHandle, std::move(imageData));
 
     gfx::DynamicTexture::uploadImage(pixelData, texHandle);
 }
