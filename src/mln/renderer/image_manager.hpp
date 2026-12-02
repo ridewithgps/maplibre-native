@@ -53,6 +53,9 @@ public:
     void reduceMemoryUseIfCacheSizeExceedsLimit();
     Immutable<std::set<std::string>> getAvailableImages() const;
 
+    /// Version of each image id that has changed, bumped on every update and removal. A removed image keeps its
+    /// entry: tiles may still hold an atlas bin for the id, and an image re-added under it must outrank that bin.
+    /// So the map only grows until clear(), by one entry per distinct id ever changed.
     ImageVersionMap updatedImageVersions;
 
     void clear();

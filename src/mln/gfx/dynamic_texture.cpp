@@ -83,6 +83,13 @@ void DynamicTexture::uploadImage(const uint8_t* /*pixelData*/, gfx::TextureHandl
     versionMap[texHandle.getId()] = version;
 }
 
+void DynamicTexture::uploadVersionedImage(const uint8_t* pixelData, TextureHandle& texHandle, int32_t version) {
+    uploadImage(pixelData, texHandle);
+    // Assigned, not maxed: an upload from an older snapshot leaves the bin behind the image, so it is redone.
+    std::scoped_lock lock(mutex);
+    versionMap[texHandle.getId()] = version;
+}
+
 bool DynamicTexture::removeTexture(const TextureHandle& texHandle) {
     std::scoped_lock lock(mutex);
     auto* bin = shelfPack.getBin(texHandle.getId());

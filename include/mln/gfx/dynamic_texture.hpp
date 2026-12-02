@@ -64,6 +64,9 @@ public:
     std::optional<TextureHandle> addImage(const uint8_t* pixelData, const Size& imageSize, int32_t uniqueId = -1);
 
     virtual void uploadImage(const uint8_t* pixelData, TextureHandle& texHandle);
+    /// Uploads and records `version` (the image's version) as the bin's version, so the bin is uploaded again only
+    /// once the image changes again, however many versions behind the bin was.
+    void uploadVersionedImage(const uint8_t* pixelData, TextureHandle& texHandle, int32_t version);
     virtual void uploadDeferredImages(UploadPass&) {};
     virtual bool removeTexture(const TextureHandle& texHandle);
 

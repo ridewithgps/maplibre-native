@@ -44,31 +44,41 @@ LayerRenderData* GeometryTile::LayoutResult::getLayerRenderData(const style::Lay
 }
 
 void updateImages(gfx::ImageAtlas& imageAtlas, const ImageManager& imageManager, bool icons) {
-    for (auto& updatedImageVersion : imageManager.updatedImageVersions) {
-        const std::string& imageId = updatedImageVersion.first;
-        const int32_t imageVersion = updatedImageVersion.second;
+    const auto& imageVersions = imageManager.updatedImageVersions;
+    const auto& imagePositions = icons ? imageAtlas.iconPositions : imageAtlas.patternPositions;
 
-        const auto& imagePositions = icons ? imageAtlas.iconPositions : imageAtlas.patternPositions;
-        const auto it = imagePositions.find(imageId);
-        if (it != imagePositions.end()) {
-            auto& imagePos = it->second;
-            int32_t texHandleId = imageAtlas.generateUniqueId(imageId, imagePos.imageSize());
-            auto texVersion = imageAtlas.dynamicTexture->getVersion(texHandleId);
-            if (imageVersion <= texVersion) {
-                continue;
+    const auto updateImage = [&](const std::string& imageId, int32_t imageVersion, const ImagePosition& imagePos) {
+        int32_t texHandleId = imageAtlas.generateUniqueId(imageId, imagePos.imageSize());
+        auto texVersion = imageAtlas.dynamicTexture->getVersion(texHandleId);
+        if (imageVersion <= texVersion) {
+            return;
+        }
+
+        const auto updatedImage = imageManager.getSharedImage(imageId);
+        if (updatedImage == nullptr || (*updatedImage)->image.size != imagePos.imageSize()) {
+            return;
+        }
+
+        if (auto texHandle = imageAtlas.dynamicTexture->getTexHandle(texHandleId)) {
+            if (icons) {
+                imageAtlas.uploadIcon(*updatedImage, *texHandle, imageVersion);
+            } else {
+                imageAtlas.uploadPattern(*updatedImage, *texHandle, imageVersion);
             }
+        }
+    };
 
-            const auto updatedImage = imageManager.getSharedImage(imageId);
-            if (updatedImage == nullptr || (*updatedImage)->image.size != imagePos.imageSize()) {
-                continue;
+    // Versions are kept for every image ever changed, so walk whichever side is smaller.
+    if (imageVersions.size() <= imagePositions.size()) {
+        for (const auto& [imageId, imageVersion] : imageVersions) {
+            if (const auto it = imagePositions.find(imageId); it != imagePositions.end()) {
+                updateImage(imageId, imageVersion, it->second);
             }
-
-            if (auto texHandle = imageAtlas.dynamicTexture->getTexHandle(texHandleId)) {
-                if (icons) {
-                    imageAtlas.uploadIcon(*updatedImage, *texHandle);
-                } else {
-                    imageAtlas.uploadPattern(*updatedImage, *texHandle);
-                }
+        }
+    } else {
+        for (const auto& [imageId, imagePos] : imagePositions) {
+            if (const auto it = imageVersions.find(imageId); it != imageVersions.end()) {
+                updateImage(imageId, it->second, imagePos);
             }
         }
     }

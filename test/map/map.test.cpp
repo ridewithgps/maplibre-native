@@ -49,7 +49,9 @@
 #include <mln/util/run_loop.hpp>
 #include <mln/util/timer.hpp>
 
+#include <array>
 #include <atomic>
+#include <functional>
 
 using namespace mln;
 using namespace mln::style;
@@ -1294,6 +1296,102 @@ TEST(Map, NoHangOnMissingImage) {
     test.map.jumpTo(test.map.getStyle().getDefaultCamera());
     // The test passes if the following call does not hang.
     test.frontend.render(test.map);
+}
+
+// Swapping to a style whose sprite has an image of the same name and size must draw the new sprite's pixels.
+// While the new sprite loads the renderer has no images, so tiles on screen keep their layout, and with it their
+// atlas bin for the image, until the sprite arrives and they lay out again with the new image.
+TEST(Map, StyleSwapUploadsSameNamedSpriteImage) {
+    using namespace std::chrono_literals;
+    MapTest<> test{1, MapMode::Continuous};
+
+    const auto spritePNG = [](uint8_t red, uint8_t blue) {
+        PremultipliedImage image({16, 16});
+        for (size_t i = 0; i < image.bytes(); i += 4) {
+            image.data[i] = red;
+            image.data[i + 1] = 0;
+            image.data[i + 2] = blue;
+            image.data[i + 3] = 255;
+        }
+        return encodePNG(image);
+    };
+    const auto red = spritePNG(255, 0);
+    const auto blue = spritePNG(0, 255);
+    bool holdDarkSprite = true;
+    const auto spriteResponse = [&](const Resource& resource, const std::string& data) -> std::optional<Response> {
+        if (holdDarkSprite && resource.url.find("/dark") != std::string::npos) {
+            return std::nullopt;
+        }
+        Response result;
+        result.data = std::make_shared<std::string>(data);
+        return result;
+    };
+    test.fileSource->spriteJSONResponse = [&](const Resource& resource) {
+        return spriteResponse(resource, R"({"badge": {"x": 0, "y": 0, "width": 16, "height": 16, "pixelRatio": 1}})");
+    };
+    test.fileSource->spriteImageResponse = [&](const Resource& resource) {
+        return spriteResponse(resource, resource.url.find("/light") != std::string::npos ? red : blue);
+    };
+
+    const auto style = [](const std::string& sprite) {
+        return R"({
+          "version": 8,
+          "sprite": "http://example.com/sprites/)" +
+               sprite + R"(",
+          "center": [0, 0],
+          "zoom": 0,
+          "sources": {
+            "points": {"type": "geojson", "data": {"type": "Point", "coordinates": [0, 0]}}
+          },
+          "layers": [{
+            "id": "background",
+            "type": "background",
+            "paint": {"background-color": "white"}
+          }, {
+            "id": "badges",
+            "type": "symbol",
+            "source": "points",
+            "layout": {"icon-image": "badge", "icon-allow-overlap": true}
+          }]
+        })";
+    };
+
+    bool renderedFrame = false;
+    test.observer.didFinishRenderingFrameCallback = [&](MapObserver::RenderFrameStatus) {
+        renderedFrame = true;
+    };
+    using RGB = std::array<uint8_t, 3>;
+    const auto centerPixel = [&] {
+        if (!renderedFrame) {
+            return RGB{};
+        }
+        const auto image = test.frontend.readStillImage();
+        const size_t offset = ((image.size.height / 2) * image.size.width + image.size.width / 2) * 4;
+        return RGB{image.data[offset], image.data[offset + 1], image.data[offset + 2]};
+    };
+    // Keeps the run loop waking while it waits on the map.
+    util::Timer tick;
+    tick.start(1ms, 1ms, [] {});
+    const auto runUntil = [&](const std::function<bool()>& done) {
+        const auto deadline = std::chrono::steady_clock::now() + 5s;
+        while (!done() && std::chrono::steady_clock::now() < deadline) {
+            test.runLoop.runOnce();
+        }
+    };
+
+    test.map.getStyle().loadJSON(style("light"));
+    runUntil([&] { return centerPixel() == RGB{255, 0, 0}; });
+    ASSERT_EQ((RGB{255, 0, 0}), centerPixel());
+
+    test.map.getStyle().loadJSON(style("dark"));
+    runUntil([&] { return !test.frontend.hasImage("badge"); });
+    const auto withoutSprite = std::chrono::steady_clock::now() + 200ms;
+    runUntil([&] { return std::chrono::steady_clock::now() > withoutSprite; });
+    ASSERT_FALSE(test.frontend.hasImage("badge"));
+
+    holdDarkSprite = false;
+    runUntil([&] { return centerPixel() == RGB{0, 0, 255}; });
+    EXPECT_EQ((RGB{0, 0, 255}), centerPixel());
 }
 
 TEST(Map, PrefetchDeltaOverride) {

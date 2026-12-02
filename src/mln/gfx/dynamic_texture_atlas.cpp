@@ -39,16 +39,18 @@ int32_t ImageAtlas::generateUniqueId(const std::string& imageId, Size size) cons
     return uniqueId;
 }
 
-void ImageAtlas::uploadIcon(const Immutable<style::Image::Impl>& icon, TextureHandle& texHandle) {
+void ImageAtlas::uploadIcon(const Immutable<style::Image::Impl>& icon, TextureHandle& texHandle, int32_t version) {
     const auto& rect = texHandle.getRectangle();
     PremultipliedImage paddedImage(Size{rect.w, rect.h});
     paddedImage.fill(0);
     PremultipliedImage::copy(icon->image, paddedImage, {0, 0}, {padding, padding}, icon->image.size);
 
-    dynamicTexture->uploadImage(paddedImage.data.get(), texHandle);
+    dynamicTexture->uploadVersionedImage(paddedImage.data.get(), texHandle, version);
 }
 
-void ImageAtlas::uploadPattern(const Immutable<style::Image::Impl>& pattern, TextureHandle& texHandle) {
+void ImageAtlas::uploadPattern(const Immutable<style::Image::Impl>& pattern,
+                               TextureHandle& texHandle,
+                               int32_t version) {
     const auto& rect = texHandle.getRectangle();
     PremultipliedImage paddedImage(Size{rect.w, rect.h});
     paddedImage.fill(0);
@@ -65,7 +67,7 @@ void ImageAtlas::uploadPattern(const Immutable<style::Image::Impl>& pattern, Tex
     PremultipliedImage::copy(pattern->image, paddedImage, {w - 1, 0}, {x - 1, y}, {1, h}); // L
     PremultipliedImage::copy(pattern->image, paddedImage, {0, 0}, {x + w, y}, {1, h});     // R
 
-    dynamicTexture->uploadImage(paddedImage.data.get(), texHandle);
+    dynamicTexture->uploadVersionedImage(paddedImage.data.get(), texHandle, version);
 }
 
 GlyphAtlas DynamicTextureAtlas::uploadGlyphs(const GlyphMap& glyphs) {
@@ -240,7 +242,7 @@ ImageAtlas DynamicTextureAtlas::uploadIconsAndPatterns(const ImageMap& icons,
         const auto texVersion = imageAtlas.dynamicTexture->getVersion(texHandle.getId());
 
         if (texHandle.isUploadNeeded() || iconVersion > texVersion) {
-            imageAtlas.uploadIcon(icon, texHandle);
+            imageAtlas.uploadIcon(icon, texHandle, iconVersion);
         }
         imageAtlas.textureHandles.emplace_back(texHandle);
         imageAtlas.iconPositions.emplace(icon->id, ImagePosition{rectWithoutExtraPadding(rect), *icon});
@@ -254,7 +256,7 @@ ImageAtlas DynamicTextureAtlas::uploadIconsAndPatterns(const ImageMap& icons,
         const auto texVersion = imageAtlas.dynamicTexture->getVersion(texHandle.getId());
 
         if (texHandle.isUploadNeeded() || patternVersion > texVersion) {
-            imageAtlas.uploadPattern(pattern, texHandle);
+            imageAtlas.uploadPattern(pattern, texHandle, patternVersion);
         }
         imageAtlas.textureHandles.emplace_back(texHandle);
         imageAtlas.patternPositions.emplace(pattern->id, ImagePosition{rectWithoutExtraPadding(rect), *pattern});

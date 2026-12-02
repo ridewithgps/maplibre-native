@@ -145,4 +145,7 @@ private:
     FadeState fadeState = FadeState::Loaded;
 };
 
+/// Uploads images that changed since a tile's layout into the atlas bins that layout holds. Called every frame.
+void updateImages(gfx::ImageAtlas& imageAtlas, const ImageManager& imageManager, bool icons);
+
 } // namespace mln
